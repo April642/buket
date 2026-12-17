@@ -1,7 +1,5 @@
 <?php
 // Konfigurasi dasar aplikasi Bucket Storage
-date_default_timezone_set('Asia/Jakarta'); // Zona waktu WIB
-
 const APP_NAME = 'EduBucket Storage';
 const STORAGE_DIR = __DIR__ . '/storage';
 const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10 MB
