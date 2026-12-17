@@ -126,21 +126,26 @@ $('#searchInput').addEventListener('input', async e => {
   }
 });
 
-// Jam real-time WIB.
-const liveClock = $('#liveClock');
-function updateLiveClock() {
-  if (!liveClock) return;
-  liveClock.textContent = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  }).format(new Date()) + ' WIB';
+// Jam real-time WIB dengan lock agar interval tidak ganda.
+let liveClockTimer = null;
+function startLiveClock() {
+  if (liveClockTimer) return;
+  const render = () => {
+    const el = $('#liveClock');
+    if (!el) return;
+    el.textContent = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).format(new Date()) + ' WIB';
+  };
+  render();
+  liveClockTimer = setInterval(render, 1000);
 }
-updateLiveClock();
-setInterval(updateLiveClock, 1000);
+startLiveClock();
