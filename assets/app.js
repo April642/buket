@@ -1,60 +1,37 @@
-<?php
-require __DIR__ . '/config.php';
-$buckets = array_values(array_filter(scandir(STORAGE_DIR), fn($x) => $x !== '.' && $x !== '..' && is_dir(STORAGE_DIR . '/' . $x)));
-sort($buckets);
-$selected = $_GET['bucket'] ?? ($buckets[0] ?? '');
-if (!in_array($selected, $buckets, true)) $selected = $buckets[0] ?? '';
-$folder = $_GET['folder'] ?? '';
-$folderPath = $selected !== '' ? valid_folder_path($selected, $folder) : null;
-if ($folder !== '' && !$folderPath) { $folder = ''; $folderPath = null; }
-$displayPath = $selected !== '' ? STORAGE_DIR . '/' . $selected . ($folder ? '/' . $folder : '') : '';
-$entries = [];
-if ($displayPath && is_dir($displayPath)) {
-    foreach (scandir($displayPath) as $item) {
-        if ($item === '.' || $item === '..') continue;
-        $full = $displayPath . '/' . $item;
-        $entries[] = ['name'=>$item, 'dir'=>is_dir($full), 'size'=>is_file($full) ? filesize($full) : folder_size($full), 'time'=>is_dir($full) ? latest_modified($full) : filemtime($full)];
-    }
-}
-usort($entries, fn($a,$b) => ($b['dir'] <=> $a['dir']) ?: strcasecmp($a['name'],$b['name']));
-function human_size($bytes) { if ($bytes < 1024) return $bytes . ' B'; if ($bytes < 1048576) return round($bytes/1024,1) . ' KB'; if ($bytes < 1073741824) return round($bytes/1048576,1) . ' MB'; return round($bytes/1073741824,2) . ' GB'; }
-function folder_size($path) { $total=0; if (!is_dir($path)) return 0; $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)); foreach($it as $f) if($f->isFile()) $total += $f->getSize(); return $total; }
-function latest_modified($path) { $latest = filemtime($path) ?: time(); if (is_dir($path)) { $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)); foreach($it as $f) if($f->isFile()) $latest=max($latest,$f->getMTime()); } return $latest; }
-function count_files($path) { $n=0; if (!is_dir($path)) return 0; $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)); foreach($it as $f) if($f->isFile()) $n++; return $n; }
-?>
-<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= htmlspecialchars(APP_NAME) ?></title><link rel="stylesheet" href="assets/style.css"></head>
-<body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <div class="brand"><div class="brand-icon">☁</div><div><strong>EduBucket</strong><small>Cloud Storage</small></div></div>
-    <div class="side-label">PENYIMPANAN</div>
-    <button class="new-bucket" id="newBucketBtn">＋ Buat bucket</button>
-    <nav class="bucket-list">
-      <?php foreach($buckets as $b): ?><a class="bucket-link <?= $b===$selected?'active':'' ?>" href="?bucket=<?= urlencode($b) ?>"><span>▣ <?= htmlspecialchars($b) ?></span><small><?= count_files(STORAGE_DIR.'/'.$b) ?></small></a><?php endforeach; ?>
-    </nav>
-    <div class="sidebar-bottom"><span class="status-dot"></span> Penyimpanan aktif <strong><?= count($buckets) ?> bucket</strong></div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><div><span class="eyebrow">CLOUD STORAGE / INSTITUSI PENDIDIKAN</span><h1>Bucket Storage</h1><p>Kelola dokumen akademik dalam satu tempat.</p></div><div class="top-actions"><span class="live-clock" id="liveClock">Memuat waktu...</span><span class="admin-pill">● Administrator</span></div></header>
-    <section class="content">
-      <?php if(isset($_GET['msg'])): ?><div class="notice success"><?= htmlspecialchars($_GET['msg']) ?></div><?php endif; ?>
-      <div class="toolbar"><div><div class="crumb"><a href="?bucket=<?= urlencode($selected) ?>"><?= htmlspecialchars($selected) ?></a><?php if($folder): ?> <span>/</span> <?= htmlspecialchars($folder) ?><?php endif; ?></div><div class="subinfo">Penyimpanan dokumen dan folder</div></div>
-        <div class="toolbar-actions"><button class="btn btn-light" id="newFolderBtn">＋ Folder Baru</button><button class="btn btn-primary" id="uploadBtn">↑ Unggah File</button><button class="btn btn-danger-outline" id="deleteBucketBtn">Hapus Bucket</button></div></div>
-      <div class="dropzone" id="dropzone"><div class="upload-symbol">↑</div><div><strong>Seret file ke sini untuk mengunggah</strong><p>atau klik tombol Unggah File · PDF, DOCX, XLSX, JPG · Maksimal 10 MB per file</p></div><input type="file" id="fileInput" hidden multiple accept=".pdf,.docx,.xlsx,.jpg,.jpeg"></div>
-      <div class="panel"><div class="panel-heading"><div><h2>Isi penyimpanan</h2><p><?= count($entries) ?> item pada lokasi ini</p></div><div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari nama file atau folder..."></div></div>
-        <div class="table-wrap"><table><thead><tr><th>NAMA</th><th>JENIS</th><th>UKURAN</th><th>TERAKHIR DIUBAH</th><th>AKSI</th></tr></thead><tbody id="fileTable">
-        <?php foreach($entries as $e): $rel=trim($folder . '/' . $e['name'],'/'); ?>
-          <tr data-name="<?= htmlspecialchars(strtolower($e['name'])) ?>"><td><div class="file-name"><span class="file-icon <?= $e['dir']?'folder-icon':'' ?>"><?= $e['dir']?'▰':'▤' ?></span><?php if($e['dir']): ?><a href="?bucket=<?= urlencode($selected) ?>&folder=<?= urlencode($rel) ?>"><?= htmlspecialchars($e['name']) ?></a><?php else: ?><span><?= htmlspecialchars($e['name']) ?></span><?php endif; ?></div></td><td><?= $e['dir']?'Folder':strtoupper(pathinfo($e['name'],PATHINFO_EXTENSION)) ?></td><td><?= human_size($e['size']) ?></td><td><?= date('d/m/Y H:i',$e['time']) ?></td><td><?php if(!$e['dir']): ?><a class="action-link" href="api/file.php?bucket=<?= urlencode($selected) ?>&path=<?= urlencode($rel) ?>">Unduh</a><?php endif; ?><button class="icon-button delete-item" data-name="<?= htmlspecialchars($e['name']) ?>" data-dir="<?= $e['dir']?'1':'0' ?>">Hapus</button></td></tr>
-        <?php endforeach; ?>
-        <?php if(!$entries): ?><tr id="emptyRow"><td colspan="5" class="empty-state">Folder ini masih kosong. Unggah file atau buat folder baru.</td></tr><?php endif; ?>
-        </tbody></table></div>
-      </div>
-      <div class="footer-note">EduBucket Storage <span>•</span> Simulasi Cloud Bucket Storage</div>
-    </section>
-  </main>
-</div>
-<div class="modal-backdrop" id="modal"><div class="modal"><button class="modal-close" id="closeModal">×</button><div class="modal-icon">✦</div><h3 id="modalTitle">Buat bucket baru</h3><p id="modalDesc">Masukkan nama bucket yang ingin dibuat.</p><input id="modalInput" type="text" placeholder="contoh: bucket-penelitian"><div class="modal-actions"><button class="btn btn-light" id="cancelModal">Batal</button><button class="btn btn-primary" id="confirmModal">Simpan</button></div></div></div>
-<div class="toast" id="toast"></div>
-<script>window.APP_CONFIG={bucket:<?= json_encode($selected) ?>,folder:<?= json_encode($folder) ?>};</script><script src="assets/app.js"></script>
-</body></html>
+const $ = s => document.querySelector(s);
+const modal=$('#modal'), modalTitle=$('#modalTitle'), modalDesc=$('#modalDesc'), modalInput=$('#modalInput'), confirmModal=$('#confirmModal');
+let modalAction=null;
+function toast(msg, bad=false){const t=$('#toast');t.textContent=msg;t.className='toast show'+(bad?' error':'');setTimeout(()=>t.className='toast',3500)}
+function openModal(title,desc,placeholder,action){modalTitle.textContent=title;modalDesc.textContent=desc;modalInput.placeholder=placeholder;modalInput.value='';modalAction=action;modal.classList.add('open');modalInput.focus()}
+function closeModal(){modal.classList.remove('open');modalAction=null}
+$('#closeModal').onclick=closeModal;$('#cancelModal').onclick=closeModal;modal.onclick=e=>{if(e.target===modal)closeModal()};
+async function post(data){const fd=new FormData();Object.entries(data).forEach(([k,v])=>fd.append(k,v));const r=await fetch('api/action.php',{method:'POST',body:fd});return r.json()}
+$('#newBucketBtn').onclick=()=>openModal('Buat bucket baru','Nama bucket harus diawali dengan bucket-.','bucket-penelitian',async name=>{const r=await post({action:'create_bucket',name});if(r.success)location.href='?bucket='+encodeURIComponent(name);else toast(r.message,true)});
+$('#newFolderBtn').onclick=()=>openModal('Buat folder baru','Folder akan dibuat pada lokasi yang sedang dibuka.','Nama folder',async name=>{const r=await post({action:'create_folder',bucket:APP_CONFIG.bucket,folder:APP_CONFIG.folder,name});if(r.success)location.reload();else toast(r.message,true)});
+confirmModal.onclick=async()=>{const name=modalInput.value.trim();if(!name){toast('Nama tidak boleh kosong.',true);return}const action=modalAction;closeModal();await action(name)};
+$('#deleteBucketBtn').onclick=async()=>{if(!confirm('Yakin ingin menghapus bucket '+APP_CONFIG.bucket+' beserta seluruh folder dan file di dalamnya?'))return;const r=await post({action:'delete_bucket',bucket:APP_CONFIG.bucket});if(r.success){toast(r.message);setTimeout(()=>location.href='index.php',700)}else toast(r.message,true)};
+$('#uploadBtn').onclick=()=>$('#fileInput').click();
+async function upload(files){if(!files.length)return;const fd=new FormData();fd.append('action','upload');fd.append('bucket',APP_CONFIG.bucket);fd.append('folder',APP_CONFIG.folder);[...files].forEach(f=>fd.append('files[]',f));try{const r=await fetch('api/action.php',{method:'POST',body:fd}).then(x=>x.json());toast(r.message,!r.success);if(r.uploaded?.length)setTimeout(()=>location.reload(),900)}catch(e){toast('Terjadi kesalahan saat mengunggah.',true)}}const $ = s => document.querySelector(s);
+const modal=$('#modal'), modalTitle=$('#modalTitle'), modalDesc=$('#modalDesc'), modalInput=$('#modalInput'), confirmModal=$('#confirmModal');
+let modalAction=null;
+function toast(msg, bad=false){const t=$('#toast');t.textContent=msg;t.className='toast show'+(bad?' error':'');setTimeout(()=>t.className='toast',3500)}
+function openModal(title,desc,placeholder,action){modalTitle.textContent=title;modalDesc.textContent=desc;modalInput.placeholder=placeholder;modalInput.value='';modalAction=action;modal.classList.add('open');modalInput.focus()}
+function closeModal(){modal.classList.remove('open');modalAction=null}
+$('#closeModal').onclick=closeModal;$('#cancelModal').onclick=closeModal;modal.onclick=e=>{if(e.target===modal)closeModal()};
+async function post(data){const fd=new FormData();Object.entries(data).forEach(([k,v])=>fd.append(k,v));const r=await fetch('api/action.php',{method:'POST',body:fd});return r.json()}
+$('#newBucketBtn').onclick=()=>openModal('Buat bucket baru','Nama bucket harus diawali dengan bucket-.','bucket-penelitian',async name=>{const r=await post({action:'create_bucket',name});if(r.success)location.href='?bucket='+encodeURIComponent(name);else toast(r.message,true)});
+$('#newFolderBtn').onclick=()=>openModal('Buat folder baru','Folder akan dibuat pada lokasi yang sedang dibuka.','Nama folder',async name=>{const r=await post({action:'create_folder',bucket:APP_CONFIG.bucket,folder:APP_CONFIG.folder,name});if(r.success)location.reload();else toast(r.message,true)});
+confirmModal.onclick=async()=>{const name=modalInput.value.trim();if(!name){toast('Nama tidak boleh kosong.',true);return}const action=modalAction;closeModal();await action(name)};
+$('#deleteBucketBtn').onclick=async()=>{if(!confirm('Yakin ingin menghapus bucket '+APP_CONFIG.bucket+' beserta seluruh folder dan file di dalamnya?'))return;const r=await post({action:'delete_bucket',bucket:APP_CONFIG.bucket});if(r.success){toast(r.message);setTimeout(()=>location.href='index.php',700)}else toast(r.message,true)};
+$('#uploadBtn').onclick=()=>$('#fileInput').click();
+async function upload(files){if(!files.length)return;const fd=new FormData();fd.append('action','upload');fd.append('bucket',APP_CONFIG.bucket);fd.append('folder',APP_CONFIG.folder);[...files].forEach(f=>fd.append('files[]',f));try{const r=await fetch('api/action.php',{method:'POST',body:fd}).then(x=>x.json());toast(r.message,!r.success);if(r.uploaded?.length)setTimeout(()=>location.reload(),900)}catch(e){toast('Terjadi kesalahan saat mengunggah.',true)}}
+$('#fileInput').addEventListener('change',e=>{upload(e.target.files);e.target.value=''});
+const dz=$('#dropzone');['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('dragover')}));['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('dragover')}));dz.addEventListener('drop',e=>upload(e.dataTransfer.files));
+document.querySelectorAll('.delete-item').forEach(btn=>btn.onclick=async()=>{if(!confirm('Hapus '+btn.dataset.name+'?'))return;const r=await post({action:'delete_item',bucket:APP_CONFIG.bucket,folder:APP_CONFIG.folder,name:btn.dataset.name,is_dir:btn.dataset.dir});toast(r.message,!r.success);if(r.success)setTimeout(()=>location.reload(),600)});
+function formatSize(bytes){if(bytes<1024)return bytes+' B';if(bytes<1048576)return(bytes/1024).toFixed(1)+' KB';if(bytes<1073741824)return(bytes/1048576).toFixed(1)+' MB';return(bytes/1073741824).toFixed(2)+' GB'}
+$('#searchInput').addEventListener('input',async e=>{const q=e.target.value.trim();if(!q){document.querySelectorAll('#fileTable tr').forEach(tr=>tr.style.display='');return}try{const data=await fetch('api/search.php?q='+encodeURIComponent(q)).then(r=>r.json());const body=$('#fileTable');body.innerHTML='';const matches=data.results;if(!matches.length){body.innerHTML='<tr><td colspan="5" class="empty-state">Tidak ada file yang cocok dengan kata kunci.</td></tr>';return}matches.forEach(x=>{const tr=document.createElement('tr');const td=document.createElement('td');td.textContent='▤ '+x.name;const t2=document.createElement('td');t2.textContent=x.bucket;const t3=document.createElement('td');t3.textContent=formatSize(x.size);const t4=document.createElement('td');t4.textContent=x.path;const t5=document.createElement('td');const a=document.createElement('a');a.className='action-link';a.textContent='Unduh';a.href='api/file.php?bucket='+encodeURIComponent(x.bucket)+'&path='+encodeURIComponent(x.path);t5.append(a);[td,t2,t3,t4,t5].forEach(t=>tr.append(t));body.append(tr)})}catch(err){toast('Pencarian gagal.',true)}});
+$('#fileInput').addEventListener('change',e=>{upload(e.target.files);e.target.value=''});
+const dz=$('#dropzone');['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('dragover')}));['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('dragover')}));dz.addEventListener('drop',e=>upload(e.dataTransfer.files));
+document.querySelectorAll('.delete-item').forEach(btn=>btn.onclick=async()=>{if(!confirm('Hapus '+btn.dataset.name+'?'))return;const r=await post({action:'delete_item',bucket:APP_CONFIG.bucket,folder:APP_CONFIG.folder,name:btn.dataset.name,is_dir:btn.dataset.dir});toast(r.message,!r.success);if(r.success)setTimeout(()=>location.reload(),600)});
+function formatSize(bytes){if(bytes<1024)return bytes+' B';if(bytes<1048576)return(bytes/1024).toFixed(1)+' KB';if(bytes<1073741824)return(bytes/1048576).toFixed(1)+' MB';return(bytes/1073741824).toFixed(2)+' GB'}
+$('#searchInput').addEventListener('input',async e=>{const q=e.target.value.trim();if(!q){document.querySelectorAll('#fileTable tr').forEach(tr=>tr.style.display='');return}try{const data=await fetch('api/search.php?q='+encodeURIComponent(q)).then(r=>r.json());const body=$('#fileTable');body.innerHTML='';const matches=data.results;if(!matches.length){body.innerHTML='<tr><td colspan="5" class="empty-state">Tidak ada file yang cocok dengan kata kunci.</td></tr>';return}matches.forEach(x=>{const tr=document.createElement('tr');const td=document.createElement('td');td.textContent='▤ '+x.name;const t2=document.createElement('td');t2.textContent=x.bucket;const t3=document.createElement('td');t3.textContent=formatSize(x.size);const t4=document.createElement('td');t4.textContent=x.path;const t5=document.createElement('td');const a=document.createElement('a');a.className='action-link';a.textContent='Unduh';a.href='api/file.php?bucket='+encodeURIComponent(x.bucket)+'&path='+encodeURIComponent(x.path);t5.append(a);[td,t2,t3,t4,t5].forEach(t=>tr.append(t));body.append(tr)})}catch(err){toast('Pencarian gagal.',true)}});
