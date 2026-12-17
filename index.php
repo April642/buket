@@ -17,6 +17,7 @@ if ($displayPath && is_dir($displayPath)) {
     }
 }
 usort($entries, fn($a,$b) => ($b['dir'] <=> $a['dir']) ?: strcasecmp($a['name'],$b['name']));
+$selectedBucketSize = $selected !== '' ? folder_size(STORAGE_DIR . '/' . $selected) : 0;
 function human_size($bytes) { if ($bytes < 1024) return $bytes . ' B'; if ($bytes < 1048576) return round($bytes/1024,1) . ' KB'; if ($bytes < 1073741824) return round($bytes/1048576,1) . ' MB'; return round($bytes/1073741824,2) . ' GB'; }
 function folder_size($path) { $total=0; if (!is_dir($path)) return 0; $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)); foreach($it as $f) if($f->isFile()) $total += $f->getSize(); return $total; }
 function latest_modified($path) { $latest = filemtime($path) ?: time(); if (is_dir($path)) { $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)); foreach($it as $f) if($f->isFile()) $latest=max($latest,$f->getMTime()); } return $latest; }
@@ -31,15 +32,15 @@ function count_files($path) { $n=0; if (!is_dir($path)) return 0; $it=new Recurs
     <div class="side-label">PENYIMPANAN</div>
     <button class="new-bucket" id="newBucketBtn">＋ Buat bucket</button>
     <nav class="bucket-list">
-      <?php foreach($buckets as $b): ?><a class="bucket-link <?= $b===$selected?'active':'' ?>" href="?bucket=<?= urlencode($b) ?>"><span>▣ <?= htmlspecialchars($b) ?></span><small><?= count_files(STORAGE_DIR.'/'.$b) ?></small></a><?php endforeach; ?>
+      <?php foreach($buckets as $b): ?><a class="bucket-link <?= $b===$selected?'active':'' ?>" href="?bucket=<?= urlencode($b) ?>"><span>▣ <?= htmlspecialchars($b) ?></span><small><?= count_files(STORAGE_DIR.'/'.$b) ?> · <?= human_size(folder_size(STORAGE_DIR.'/'.$b)) ?></small></a><?php endforeach; ?>
     </nav>
     <div class="sidebar-bottom"><span class="status-dot"></span> Penyimpanan aktif <strong><?= count($buckets) ?> bucket</strong></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><span class="eyebrow">CLOUD STORAGE / INSTITUSI PENDIDIKAN</span><h1>Bucket Storage</h1><p>Kelola dokumen akademik dalam satu tempat.</p></div><div class="top-actions"><span class="live-clock" id="liveClock">Memuat waktu...</span><span class="admin-pill">● Administrator</span></div></header>
+    <header class="topbar"><div><span class="eyebrow">CLOUD STORAGE / INSTITUSI PENDIDIKAN</span><h1>Bucket Storage</h1><p>Kelola dokumen akademik dalam satu tempat.</p></div><div class="top-actions"><span class="admin-pill">● Administrator</span></div></header>
     <section class="content">
       <?php if(isset($_GET['msg'])): ?><div class="notice success"><?= htmlspecialchars($_GET['msg']) ?></div><?php endif; ?>
-      <div class="toolbar"><div><div class="crumb"><a href="?bucket=<?= urlencode($selected) ?>"><?= htmlspecialchars($selected) ?></a><?php if($folder): ?> <span>/</span> <?= htmlspecialchars($folder) ?><?php endif; ?></div><div class="subinfo">Penyimpanan dokumen dan folder</div></div>
+      <div class="toolbar"><div><div class="crumb"><a href="?bucket=<?= urlencode($selected) ?>"><?= htmlspecialchars($selected) ?></a><?php if($folder): ?> <span>/</span> <?= htmlspecialchars($folder) ?><?php endif; ?></div><div class="subinfo">Penyimpanan dokumen dan folder · Ukuran bucket: <strong><?= human_size($selectedBucketSize) ?></strong></div></div>
         <div class="toolbar-actions"><button class="btn btn-light" id="newFolderBtn">＋ Folder Baru</button><button class="btn btn-primary" id="uploadBtn">↑ Unggah File</button><button class="btn btn-danger-outline" id="deleteBucketBtn">Hapus Bucket</button></div></div>
       <div class="dropzone" id="dropzone"><div class="upload-symbol">↑</div><div><strong>Seret file ke sini untuk mengunggah</strong><p>atau klik tombol Unggah File · PDF, DOCX, XLSX, JPG · Maksimal 10 MB per file</p></div><input type="file" id="fileInput" hidden multiple accept=".pdf,.docx,.xlsx,.jpg,.jpeg"></div>
       <div class="panel"><div class="panel-heading"><div><h2>Isi penyimpanan</h2><p><?= count($entries) ?> item pada lokasi ini</p></div><div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari nama file atau folder..."></div></div>
