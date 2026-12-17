@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Jakarta');
 require __DIR__ . '/config.php';
 $buckets = array_values(array_filter(scandir(STORAGE_DIR), fn($x) => $x !== '.' && $x !== '..' && is_dir(STORAGE_DIR . '/' . $x)));
 sort($buckets);
@@ -45,7 +46,7 @@ function count_files($path) { $n=0; if (!is_dir($path)) return 0; $it=new Recurs
       <div class="panel"><div class="panel-heading"><div><h2>Isi penyimpanan</h2><p><?= count($entries) ?> item pada lokasi ini</p></div><div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari nama file atau folder..."></div></div>
         <div class="table-wrap"><table><thead><tr><th>NAMA</th><th>JENIS</th><th>UKURAN</th><th>TERAKHIR DIUBAH</th><th>AKSI</th></tr></thead><tbody id="fileTable">
         <?php foreach($entries as $e): $rel=trim($folder . '/' . $e['name'],'/'); ?>
-          <tr data-name="<?= htmlspecialchars(strtolower($e['name'])) ?>"><td><div class="file-name"><span class="file-icon <?= $e['dir']?'folder-icon':'' ?>"><?= $e['dir']?'▰':'▤' ?></span><?php if($e['dir']): ?><a href="?bucket=<?= urlencode($selected) ?>&folder=<?= urlencode($rel) ?>"><?= htmlspecialchars($e['name']) ?></a><?php else: ?><span><?= htmlspecialchars($e['name']) ?></span><?php endif; ?></div></td><td><?= $e['dir']?'Folder':strtoupper(pathinfo($e['name'],PATHINFO_EXTENSION)) ?></td><td><?= human_size($e['size']) ?></td><td><?= date('d/m/Y H:i',$e['time']) ?></td><td><?php if(!$e['dir']): ?><a class="action-link" href="api/file.php?bucket=<?= urlencode($selected) ?>&path=<?= urlencode($rel) ?>">Unduh</a><?php endif; ?><button class="icon-button delete-item" data-name="<?= htmlspecialchars($e['name']) ?>" data-dir="<?= $e['dir']?'1':'0' ?>">Hapus</button></td></tr>
+          <tr data-name="<?= htmlspecialchars(strtolower($e['name'])) ?>"><td><div class="file-name"><span class="file-icon <?= $e['dir']?'folder-icon':'' ?>"><?= $e['dir']?'▰':'▤' ?></span><?php if($e['dir']): ?><a href="?bucket=<?= urlencode($selected) ?>&folder=<?= urlencode($rel) ?>"><?= htmlspecialchars($e['name']) ?></a><?php else: ?><span><?= htmlspecialchars($e['name']) ?></span><?php endif; ?></div></td><td><?= $e['dir']?'Folder':strtoupper(pathinfo($e['name'],PATHINFO_EXTENSION)) ?></td><td><?= human_size($e['size']) ?></td><td class="modified-time" data-timestamp="<?= (int)$e['time'] ?>"><?= date('d/m/Y H:i',$e['time']) ?></td><td><?php if(!$e['dir']): ?><a class="action-link" href="api/file.php?bucket=<?= urlencode($selected) ?>&path=<?= urlencode($rel) ?>">Unduh</a><?php endif; ?><button class="icon-button delete-item" data-name="<?= htmlspecialchars($e['name']) ?>" data-dir="<?= $e['dir']?'1':'0' ?>">Hapus</button></td></tr>
         <?php endforeach; ?>
         <?php if(!$entries): ?><tr id="emptyRow"><td colspan="5" class="empty-state">Folder ini masih kosong. Unggah file atau buat folder baru.</td></tr><?php endif; ?>
         </tbody></table></div>
