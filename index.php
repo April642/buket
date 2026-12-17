@@ -36,7 +36,7 @@ function count_files($path) { $n=0; if (!is_dir($path)) return 0; $it=new Recurs
     <div class="sidebar-bottom"><span class="status-dot"></span> Penyimpanan aktif <strong><?= count($buckets) ?> bucket</strong></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><span class="eyebrow">CLOUD STORAGE / INSTITUSI PENDIDIKAN</span><h1>Bucket Storage</h1><p>Kelola dokumen akademik dalam satu tempat.</p></div><div class="top-actions"><span class="admin-pill">● Administrator</span></div></header>
+    <header class="topbar"><div><span class="eyebrow">CLOUD STORAGE / INSTITUSI PENDIDIKAN</span><h1>Bucket Storage</h1><p>Kelola dokumen akademik dalam satu tempat.</p></div><div class="top-actions"><span class="live-clock" id="liveClock"></span><span class="admin-pill">● Administrator</span></div></header>
     <section class="content">
       <?php if(isset($_GET['msg'])): ?><div class="notice success"><?= htmlspecialchars($_GET['msg']) ?></div><?php endif; ?>
       <div class="toolbar"><div><div class="crumb"><a href="?bucket=<?= urlencode($selected) ?>"><?= htmlspecialchars($selected) ?></a><?php if($folder): ?> <span>/</span> <?= htmlspecialchars($folder) ?><?php endif; ?></div><div class="subinfo">Penyimpanan dokumen dan folder</div></div>
