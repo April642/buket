@@ -126,24 +126,56 @@ $('#searchInput').addEventListener('input', async e => {
   }
 });
 
+// Format waktu relatif untuk kolom TERAKHIR DIUBAH.
+function formatRelativeWIB(unixSeconds) {
+  const ts = Number(unixSeconds);
+  if (!ts) return '-';
+  const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+  if (diffSec < 60) return 'Baru saja';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return diffMin + ' menit lalu';
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return diffHour + ' jam lalu';
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return diffDay + ' hari lalu';
+
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(new Date(ts * 1000)).replace(',', '');
+}
+
+function updateModifiedTimes() {
+  document.querySelectorAll('.modified-time[data-timestamp]').forEach(td => {
+    td.textContent = formatRelativeWIB(td.dataset.timestamp);
+  });
+}
+
 // Jam real-time WIB dengan lock agar interval tidak ganda.
 let liveClockTimer = null;
 function startLiveClock() {
   if (liveClockTimer) return;
   const render = () => {
     const el = $('#liveClock');
-    if (!el) return;
-    el.textContent = new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    }).format(new Date()) + ' WIB';
+    if (el) {
+      el.textContent = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(new Date()) + ' WIB';
+    }
+    updateModifiedTimes();
   };
   render();
   liveClockTimer = setInterval(render, 1000);
